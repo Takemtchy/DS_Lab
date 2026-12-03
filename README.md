@@ -1,197 +1,189 @@
-1. Perform data loading and basic inspection to understand dataset structure, types, and summary
-for multivariate datasets.
-
-```python
-import pandas as pd
-
-df = pd.read_csv("ames_housing.csv")
-na = df.isna().sum()
-
-sections = [
-    ("FIRST 5 ROWS", df.head()),
-    ("LAST 5 ROW", df.tail()),
-    ("DATASET SHAPE", f"Rows: {df.shape[0]} Columns: {df.shape[1]}"),
-    ("DATA TYPES", df.dtypes),
-    ("COLUMN COUNTS BY DATA TYPE", df.dtypes.value_counts()),
-    ("DATASET INFORMATION", None),
-    ("SUMMARY STATISTICS", df.describe().T),
-    ("MISSING VALUES", na[na > 0]),
-]
-
-for i, (title, data) in enumerate(sections, 1):
-    print(f"{'=' * 55}\n{i}. {title}")
-    df.info() if data is None else print(data)
-```
-
-2. Clean a dataset by handling missing values, noise, and inconsistencies.
-
-```python
-import pandas as pd
-
-df = pd.read_csv("ames_housing.csv")
-dups = df.duplicated().sum()
-
-print(f"BEFORE CLEANING\nShape: {df.shape}\nMissing values: {df.isna().sum().sum()}\nDuplicate rows: {dups}")
-
-df = df.drop_duplicates()
-bad1 = (df["GarageArea"] > 0) & (df["GarageCars"] == 0)
-bad2 = (df["TotalBsmtSF"] > 0) & (df["BsmtQual"].isna())
-df.loc[bad1, "GarageCars"] = 1
-df.loc[bad2, "TotalBsmtSF"] = 0
-
-num_cols = df.select_dtypes(include="number").columns
-
-print(f"\n[1] Duplicate rows removed: {dups}")
-print(f"[2a] Garage rows fixed: {bad1.sum()}")
-print(f"[2b] Basement rows fixed: {bad2.sum()}")
-
-for col in df.columns[df.isna().any()]:
-    df[col] = df[col].fillna(df[col].median() if col in num_cols else df[col].mode()[0])
-
-print(f"\nAFTER CLEANING\nShape: {df.shape}\nMissing values: {df.isna().sum().sum()}")
-```
-
-3. Apply data transformation techniques such as normalization and scaling.
-
-```python
-import pandas as pd
-from sklearn.preprocessing import MinMaxScaler, StandardScaler
-
-features = ["GrLivArea", "LotArea", "TotalBsmtSF", "GarageArea"]
-X = pd.read_csv("ames_housing.csv")[features]
-X = X.fillna(X.median())
-
-stages = [
-    ("BEFORE TRANSFORMATION", X),
-    ("\nAFTER MIN-MAX NORMALIZATION", MinMaxScaler().fit_transform(X)),
-    ("\nAFTER Z-SCORE STANDARDIZATION", StandardScaler().fit_transform(X)),
-]
-
-for title, data in stages:
-    stats = pd.DataFrame(data, columns=features).describe().loc[["min", "max", "mean", "std"]]
-    print(f"{title}\n{stats}")
-```
-
-4. Construct new features from existing attributes to improve data representation.
-
-```python
-import pandas as pd
-
-df = pd.read_csv("ames_housing.csv")
-
-df["TotalSF"] = df[["TotalBsmtSF", "1stFlrSF", "2ndFlrSF"]].sum(axis=1)
-df["HouseAge"] = df["YrSold"] - df["YearBuilt"]
-df["TotalBath"] = df["FullBath"] + df["BsmtFullBath"] + 0.5 * (df["HalfBath"] + df["BsmtHalfBath"])
-df["TotalPorchSF"] = df[["OpenPorchSF", "EnclosedPorch", "3SsnPorch", "ScreenPorch"]].sum(axis=1)
-df["HasGarage"] = (df["GarageArea"] > 0).astype(int)
-
-groups = [
-    ("NEW FEATURES:", ["TotalSF", "HouseAge", "TotalBath", "TotalPorchSF", "HasGarage"]),
-    ("\nORIGINAL FEATURES:", ["1stFlrSF", "2ndFlrSF", "TotalBsmtSF", "FullBath", "GarageArea"]),
-]
-
-for title, cols in groups:
-    corr = df[cols + ["SalePrice"]].corr()["SalePrice"].round(2).sort_values(ascending=False)
-    print(f"{title}\n{corr}")
-```
-
-5. Perform exploratory data analysis to identify patterns and trends in a dataset.
+1. Perform Simple Linear Regression using the StudyHours.csv dataset. Split the data into training and testing sets, train the regression model using study hours to predict exam scores, display the slope and intercept, evaluate the model using R² score, and plot the actual data points with the fitted regression line.
 
 ```python
 import pandas as pd
 import matplotlib.pyplot as plt
-import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
 
-df = pd.read_csv("ames_housing.csv")
-price = df["SalePrice"]
-sns.set_style("whitegrid")
+data = pd.read_csv("StudyHours.csv")
+X = data[["hours"]]
+y = data["score"]
 
-print(f"Skewness: {round(price.skew(), 3)}\nMean: {round(price.mean(), 2)}\nMedian: {round(price.median(), 2)}")
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+model = LinearRegression().fit(X_train, y_train)
 
-fig, ax = plt.subplots(2, 2, figsize=(12, 9))
-sns.histplot(price, kde=True, ax=ax[0, 0]).set(title="SalePrice Distribution")
-sns.boxplot(data=df, x="OverallQual", y="SalePrice", ax=ax[0, 1]).set(title="Price by Quality")
-sns.scatterplot(data=df, x="GrLivArea", y="SalePrice", ax=ax[1, 0]).set(title="Area vs Price")
-df.groupby("HouseStyle")["SalePrice"].mean().sort_values().plot(
-    kind="bar", ax=ax[1, 1], title="Average Price by House Style"
+print("Slope:", model.coef_[0])
+print("Intercept:", model.intercept_)
+print("R2 score:", model.score(X_test, y_test))
+
+# Plot data points and regression line
+plt.scatter(X, y)
+plt.plot(X, model.predict(X), color="red")
+plt.xlabel("Study hours")
+plt.ylabel("Exam score")
+plt.show()
+```
+
+2. Classify Iris flowers using the K-Nearest Neighbours (KNN) algorithm. Load the Iris dataset, divide it into training and testing sets, test different values of K (1, 3, 5, 7, 9 and 11), and display the classification accuracy for each value.
+
+```python
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=42, stratify=y
 )
 
-plt.tight_layout()
-plt.show()
+for k in [1, 3, 5, 7, 9, 11]:
+    knn = KNeighborsClassifier(n_neighbors=k).fit(X_train, y_train)
+    acc = knn.score(X_test, y_test)
+    print(f"K = {k:2d} | Accuracy = {acc:.4f}")
+```
 
-print(
-    "\nObservations:\n"
-    "1. SalePrice is right-skewed.\n"
-    "2. Higher quality increases price.\n"
-    "3. Price increases with living area.\n"
-    "4. House styles have different average prices."
+3. Implement Weighted K-Nearest Neighbours (Weighted KNN) on the Iris dataset. Compare ordinary KNN, where all neighbours have equal voting weight, with distance-weighted KNN, where nearer neighbours have greater influence. Display and compare the accuracy for different values of K.
+
+```python
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.neighbors import KNeighborsClassifier
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=42, stratify=y
 )
+
+print(" K | Plain KNN | Weighted KNN")
+print("-" * 30)
+
+for k in [1, 3, 5, 7, 9, 11]:
+    plain = KNeighborsClassifier(n_neighbors=k).fit(X_train, y_train)
+    weighted = KNeighborsClassifier(n_neighbors=k, weights="distance").fit(X_train, y_train)
+    print(f"{k:2d} |  {plain.score(X_test, y_test):.4f}   |   {weighted.score(X_test, y_test):.4f}")
 ```
 
-6. Compute descriptive statistics such as mean, median, variance, and standard deviation.
+5. Classify diabetes outcomes using the Gaussian Naive Bayes algorithm and the diabetes.csv dataset. Separate the input features and target column, split the dataset into training and testing sets, train the classifier, predict the test results, and evaluate the model using the confusion matrix, accuracy, precision, recall and F1-score.
 
 ```python
 import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import confusion_matrix, accuracy_score, precision_score, recall_score, f1_score
 
-df = pd.read_csv("ames_housing.csv")
-line = "-" * 55
+data = pd.read_csv("diabetes.csv")
+X = data.drop("Outcome", axis=1)
+y = data["Outcome"]
 
-for c in ["SalePrice", "GrLivArea", "LotArea", "TotalBsmtSF", "YearBuilt"]:
-    s = df[c]
-    print(
-        f"{line}\n{c.upper()}\n{line}\n"
-        f"Count: {s.count()}\nMean: {round(s.mean(), 2)}\nMedian: {round(s.median(), 2)}\n"
-        f"Variance: {round(s.var(), 2)}\nStd Dev: {round(s.std(), 2)}\n"
-        f"Min: {s.min()}\nMax: {s.max()}\n"
-        f"Skewness: {round(s.skew(), 3)}\nKurtosis: {round(s.kurt(), 3)}\n"
-    )
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.25, random_state=42, stratify=y
+)
 
-zoning = df.groupby("MSZoning")["SalePrice"].agg(["mean", "median", "count"]).round(2)
-print(f"Average price by zoning:\n{zoning}")
+y_pred = GaussianNB().fit(X_train, y_train).predict(X_test)
+
+print("Confusion Matrix:\n", confusion_matrix(y_test, y_pred))
+print(f"Accuracy : {accuracy_score(y_test, y_pred):.4f}")
+print(f"Precision: {precision_score(y_test, y_pred):.4f}")
+print(f"Recall   : {recall_score(y_test, y_pred):.4f}")
+print(f"F1-score : {f1_score(y_test, y_pred):.4f}")
 ```
 
-7. Visualize data using histograms, boxplots, and scatter plots to interpret distributions.
+6. Classify Iris flowers using a Support Vector Machine (SVM) with a linear kernel. Load and split the Iris dataset, train the SVM classifier, predict the test data, and display the number of support vectors, confusion matrix and classification accuracy.
+
+```python
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.svm import SVC
+from sklearn.metrics import confusion_matrix
+
+X, y = load_iris(return_X_y=True)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=42, stratify=y
+)
+
+svm = SVC(kernel="linear").fit(X_train, y_train)
+y_pred = svm.predict(X_test)
+
+print("Support vectors:", len(svm.support_vectors_))
+print("Confusion Matrix:\n", confusion_matrix(y_test, y_pred))
+print(f"Accuracy: {svm.score(X_test, y_test):.4f}")
+```
+
+7. Build a Random Forest classifier using the diabetes.csv dataset. Split the data into training and testing sets, train a forest containing 100 decision trees with a maximum depth of 5, evaluate its accuracy, and display the importance of each input feature.
 
 ```python
 import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+
+data = pd.read_csv("diabetes.csv")
+X = data.drop("Outcome", axis=1)
+y = data["Outcome"]
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=42, stratify=y
+)
+
+rf = RandomForestClassifier(n_estimators=100, max_depth=5, random_state=42).fit(
+    X_train, y_train
+)
+
+print(f"Accuracy: {rf.score(X_test, y_test):.4f}\n")
+print("Feature Importances:")
+for name, score in zip(X.columns, rf.feature_importances_):
+    print(f"{name:26s} {score:.4f}")
+```
+
+8. Perform K-Means clustering on the Iris dataset. Standardize the features, calculate and display the inertia for different cluster counts to apply the Elbow Method, create three clusters, display the size of each cluster, and plot the clusters using petal length and petal width.
+```python
+import numpy as np
 import matplotlib.pyplot as plt
-import seaborn as sns
+from sklearn.datasets import load_iris
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans
 
-df = pd.read_csv("ames_housing.csv")
-sns.set_style("whitegrid")
+X = load_iris().data
+X_scaled = StandardScaler().fit_transform(X)
 
-fig, ax = plt.subplots(2, 2, figsize=(12, 9))
+for k in range(1, 7):
+    km = KMeans(n_clusters=k, random_state=42).fit(X_scaled)
+    print(f"K = {k} | Inertia = {km.inertia_:.2f}")
 
-for i, col in enumerate(["SalePrice", "GrLivArea"]):
-    sns.histplot(df[col], bins=40, kde=True, ax=ax[0, i]).set(title=f"Histogram: {col}")
+kmeans = KMeans(n_clusters=3, random_state=42).fit(X_scaled)
+print("Cluster sizes:", np.bincount(kmeans.labels_))
 
-sns.boxplot(x=df["GrLivArea"], ax=ax[1, 0]).set(title="Boxplot: GrLivArea")
-sns.boxplot(data=df, x="OverallQual", y="SalePrice", ax=ax[1, 1]).set(title="Price by Quality")
-
-plt.tight_layout()
-plt.show()
-
-plt.figure(figsize=(8, 5))
-sns.scatterplot(data=df, x="GrLivArea", y="SalePrice", hue="OverallQual").set(title="GrLivArea vs SalePrice")
+plt.scatter(X[:, 2], X[:, 3], c=kmeans.labels_)
+plt.xlabel("Petal length")
+plt.ylabel("Petal width")
+plt.title("K-Means Clustering (K = 3)")
 plt.show()
 ```
 
-8. Analyse relationships between variables using correlation and covariance.
+9. Perform agglomerative hierarchical clustering on the Iris dataset. Standardize the data, select a sample of observations, generate a dendrogram using Ward linkage, display the clusters obtained by cutting the dendrogram into three groups, and compare the result with Scikit-learn hierarchical clustering on all observations.
 
 ```python
-import pandas as pd
+import numpy as np
 import matplotlib.pyplot as plt
-import seaborn as sns
+from sklearn.datasets import load_iris
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import AgglomerativeClustering
+from scipy.cluster.hierarchy import linkage, dendrogram, fcluster
 
-cols = ["SalePrice", "OverallQual", "GrLivArea", "TotalBsmtSF", "GarageArea", "YearBuilt", "1stFlrSF"]
-X = pd.read_csv("ames_housing.csv")[cols]
-corr_mat = X.corr()
+X = StandardScaler().fit_transform(load_iris().data)
 
-print(f"COVARIANCE MATRIX\n{X.cov().round(0)}")
-print(f"\nCORRELATION MATRIX\n{corr_mat.round(3)}")
-print(f"\nCorrelation with SalePrice:\n{corr_mat['SalePrice'].drop('SalePrice').sort_values(ascending=False).round(3)}")
+np.random.seed(42)
+idx = np.random.choice(len(X), 30, replace=False)
 
-sns.heatmap(corr_mat, annot=True, fmt=".2f", cmap="coolwarm", center=0).set(title="Correlation Heatmap")
-plt.tight_layout()
+Z = linkage(X[idx], method="ward")
+dendrogram(Z, labels=idx)
+plt.title("Dendrogram (Ward Linkage)")
+plt.ylabel("Distance")
 plt.show()
+
+scipy_clusters = fcluster(Z, t=3, criterion="maxclust")
+sklearn_clusters = AgglomerativeClustering(n_clusters=3).fit_predict(X)
+
+print("SciPy sample (30) cluster sizes :", np.bincount(scipy_clusters)[1:])
+print("Sklearn all (150) cluster sizes :", np.bincount(sklearn_clusters))
 ```
